@@ -5,7 +5,7 @@ import { Banner } from './Banner';
 import { BannerProps } from '~/shared/ui/Banners/Banner/lib/types';
 import * as hooks from '~/shared/utils/hooks';
 
-const mockOnClose = jest.fn();
+const mockOnClose = vi.fn();
 
 const props = {
   children: 'Test banner',
@@ -15,7 +15,7 @@ const props = {
 
 describe('Banner', () => {
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.resetAllMocks();
   });
 
   test('should render component', async () => {
@@ -39,22 +39,22 @@ describe('Banner', () => {
   });
 
   test('banner auto-closes after 5 seconds if window in focus', () => {
-    jest.useFakeTimers();
-    jest.spyOn(hooks, 'useWindowFocus').mockReturnValue(true);
+    vi.useFakeTimers();
+    vi.spyOn(hooks, 'useWindowFocus').mockReturnValue(true);
 
     render(<Banner {...props} />);
 
-    jest.advanceTimersByTime(props.duration + 2000);
+    vi.advanceTimersByTime(props.duration + 2000);
     expect(mockOnClose).toHaveBeenCalled();
   });
 
   test('banner does not auto-close if window unfocused', () => {
-    jest.useFakeTimers();
-    jest.spyOn(hooks, 'useWindowFocus').mockReturnValue(false);
+    vi.useFakeTimers();
+    vi.spyOn(hooks, 'useWindowFocus').mockReturnValue(false);
 
     render(<Banner {...props} />);
 
-    jest.advanceTimersByTime(props.duration + 1000);
+    vi.advanceTimersByTime(props.duration + 1000);
     expect(mockOnClose).not.toHaveBeenCalled();
   });
 

@@ -15,7 +15,7 @@ import {
   mockSubject2,
 } from '~/test/utils/mock';
 
-jest.setSystemTime(new Date('2024-09-01T12:00:00.000Z'));
+vi.setSystemTime(new Date('2024-09-01T12:00:00.000Z'));
 
 const mockApplet = {
   activities: mockActivities,
