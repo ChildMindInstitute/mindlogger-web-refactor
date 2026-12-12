@@ -53,7 +53,7 @@ const mostPossibleUrls = [
 ];
 
 const getExpectedIframe = (videoId: string, name: string) => {
-  return `<div className="embed-container"><iframe src="https://www.youtube.com/embed/${videoId}" title="${name}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
+  return `<div class="embed-container"><iframe src="https://www.youtube.com/embed/${videoId}" title="${name}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
 };
 
 const getMockVideoId = () => 'DFYRQ_zQ-gk';
@@ -70,5 +70,12 @@ describe('Youtube builder', () => {
         expect(iframe).toBe(expectedIframe);
       });
     });
+  });
+
+  it('escapes the name in the title attribute', () => {
+    const builder = new YoutubeBuilder();
+    const iframe = builder.process('https://youtu.be/DFYRQ_zQ-gk', 'Say "hi" & <wave>');
+
+    expect(iframe).toContain('title="Say &quot;hi&quot; &amp; &lt;wave&gt;"');
   });
 });

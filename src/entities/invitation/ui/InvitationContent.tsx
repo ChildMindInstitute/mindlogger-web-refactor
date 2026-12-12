@@ -15,7 +15,11 @@ export const InvitationContent = ({ appletName, isUserAuthenticated }: Invitatio
       <Box
         className="invitationBody"
         dangerouslySetInnerHTML={{
-          __html: t('inviteContent.description', { displayName: appletName }) ?? '',
+          __html:
+            t('inviteContent.description', {
+              displayName: appletName,
+              interpolation: { escapeValue: true },
+            }) ?? '',
         }}
       />
       <Box margin="24px 0px">
@@ -28,7 +32,11 @@ export const InvitationContent = ({ appletName, isUserAuthenticated }: Invitatio
           <li>
             <Box
               dangerouslySetInnerHTML={{
-                __html: t('inviteContent.step3', { displayName: appletName }) ?? '',
+                __html:
+                  t('inviteContent.step3', {
+                    displayName: appletName,
+                    interpolation: { escapeValue: true },
+                  }) ?? '',
               }}
             />
           </li>
