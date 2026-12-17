@@ -6,7 +6,7 @@ import { AvailabilityLabelType, PeriodicityType, ScheduleEvent } from '../../lib
 describe('ScheduledDateCalculator: test monthly events', () => {
   const getScheduledDateCalculator = (now: Date) => {
     const instance = new ScheduledDateCalculator();
-    instance.getNow = jest.fn().mockReturnValue(now);
+    instance.getNow = vi.fn().mockReturnValue(now);
     return instance;
   };
 
