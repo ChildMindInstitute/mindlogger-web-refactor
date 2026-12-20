@@ -25,6 +25,9 @@ export function mapEventFromDto(dto: ScheduleEventDto): ScheduleEvent {
       oneTimeCompletion: dto.availability.oneTimeCompletion,
       timeFrom: dto.availability.timeFrom,
       timeTo: dto.availability.timeTo,
+      weekdays: dto.availability.weekdays,
+      interval: dto.availability.interval,
+      lengthDays: dto.availability.lengthDays,
     },
     notificationSettings: {
       notifications: [],
@@ -46,7 +49,11 @@ export function convertPeriodicitType(type: PeriodicityTypeDTO): PeriodicityType
       return PeriodicityType.Weekdays;
     case 'MONTHLY':
       return PeriodicityType.Monthly;
+    case 'ALWAYS':
+      return PeriodicityType.Always;
     default:
-      return PeriodicityType.Once;
+      // An unknown value opens nothing, as on the mobile app, instead of
+      // being read as a once event.
+      return PeriodicityType.NotDefined;
   }
 }
