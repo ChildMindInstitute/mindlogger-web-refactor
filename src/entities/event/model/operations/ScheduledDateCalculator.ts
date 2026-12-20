@@ -1,14 +1,18 @@
-import { addDays, addMonths, isEqual, startOfDay, subDays, subMinutes, subMonths } from 'date-fns';
-import { Parse, Day } from 'dayspan';
+import { addMonths, isEqual, startOfDay, subDays, subMonths } from 'date-fns';
 
+import {
+  buildOccurrence,
+  nextOccurrence,
+  opensOn,
+  previousOccurrence,
+  toOccurrenceRule,
+} from './occurrences';
 import {
   AvailabilityLabelType,
   EventAvailability,
   PeriodicityType,
   ScheduleEvent,
 } from '../../lib';
-
-type EventParseInput = Parameters<typeof Parse.schedule>[0];
 
 const cache = new Map();
 
@@ -70,64 +74,46 @@ export class ScheduledDateCalculator {
     return result;
   }
 
+  /**
+   * The occurrence date the rest of the app keys on: the open of today's
+   * occurrence when one opens today, otherwise the most recent one that opened,
+   * otherwise the next. A once event stays listed while its occurrence closed no
+   * earlier than the start of yesterday, so a multi-day once window keeps its
+   * date for as long as it is open. MONTHLY keeps its legacy reference date.
+   */
   private calculateScheduledAt(event: ScheduleEvent): Date | null {
     const { availability, selectedDate } = event;
     const now = this.getNow();
     if (selectedDate && !isEqual(selectedDate, startOfDay(selectedDate))) {
       throw new Error('[ScheduledDateCalculator]: selectedDate contains time set');
     }
-    const alwaysAvailable = availability.availabilityType === AvailabilityLabelType.AlwaysAvailable;
-    const scheduled = availability.availabilityType === AvailabilityLabelType.ScheduledAccess;
 
-    if (alwaysAvailable) {
+    if (availability.availabilityType === AvailabilityLabelType.AlwaysAvailable) {
       return this.calculateForSpecificDay(startOfDay(now), availability);
-    }
-
-    if (scheduled && availability.periodicityType === PeriodicityType.Once && selectedDate) {
-      return this.calculateForSpecificDay(selectedDate, availability);
     }
 
     if (availability.periodicityType === PeriodicityType.Monthly && selectedDate) {
       return this.calculateForMonthly(selectedDate, availability);
     }
 
-    const parseInput: EventParseInput = {};
-    if (availability.periodicityType === PeriodicityType.Weekly && selectedDate) {
-      const dayOfWeek = selectedDate.getDay();
-      parseInput.dayOfWeek = [dayOfWeek];
-    } else if (availability.periodicityType === PeriodicityType.Weekdays) {
-      parseInput.dayOfWeek = [1, 2, 3, 4, 5];
+    const rule = toOccurrenceRule(event);
+    const today = startOfDay(now);
+
+    if (opensOn(rule, today)) {
+      return buildOccurrence(rule, today).open;
     }
 
-    if (availability.startDate) {
-      parseInput.start = availability.startDate.getTime();
-    }
+    const occurrence = previousOccurrence(rule, now) ?? nextOccurrence(rule, now);
 
-    if (availability.endDate) {
-      let endOfDay = addDays(availability.endDate, 1);
-      endOfDay = subMinutes(endOfDay, 1);
-      parseInput.end = endOfDay.getTime();
-    }
-
-    const parsedSchedule = Parse.schedule(parseInput);
-
-    const fromDate = Day.fromDate(now);
-
-    if (fromDate === null) {
-      throw new Error('[ScheduledDateCalculator]: fromDate is null');
-    }
-
-    const futureSchedule = parsedSchedule.forecast(fromDate, true, 1, 0, true);
-
-    const calculated = futureSchedule.first();
-
-    if (!calculated) {
+    if (!occurrence) {
       return null;
     }
 
-    const result = calculated[0].start.date;
-    this.setTime(result, availability);
-    return result;
+    if (rule.periodicityType === PeriodicityType.Once && occurrence.close < subDays(today, 1)) {
+      return null;
+    }
+
+    return occurrence.open;
   }
 
   public calculate(event: ScheduleEvent, useCache = true): Date | null {

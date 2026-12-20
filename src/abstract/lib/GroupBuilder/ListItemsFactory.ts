@@ -115,6 +115,15 @@ export class ListItemsFactory {
     const { event } = eventEntity;
 
     if (event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess) {
+      // The close of the occurrence the respondent works in: overnight,
+      // multi-day and the end-date clip all come from it.
+      const live = this.utility.getLatestLiveOccurrence(event);
+
+      if (live) {
+        item.availableTo = live.close;
+        return this.withTimer(item, eventEntity);
+      }
+
       const isSpread = this.utility.isSpreadToNextDay(event);
 
       const to = isSpread ? this.utility.getTomorrow() : this.utility.getToday();
@@ -132,7 +141,11 @@ export class ListItemsFactory {
       item.availableTo = MIDNIGHT_DATE;
     }
 
-    const timeLeftToComplete = event.timers?.timer;
+    return this.withTimer(item, eventEntity);
+  }
+
+  private withTimer(item: ActivityListItem, eventEntity: EventEntity): ActivityListItem {
+    const timeLeftToComplete = eventEntity.event.timers?.timer;
     item.isTimerSet = !!timeLeftToComplete;
 
     if (item.isTimerSet) {
@@ -149,6 +162,16 @@ export class ListItemsFactory {
 
     const { event } = eventEntity;
 
+    const next = this.utility.getNextOccurrence(event);
+
+    if (next) {
+      item.availableFrom = next.open;
+      item.availableTo = next.close;
+      return item;
+    }
+
+    // Fallback for an event with no upcoming occurrence: today's timeFrom to
+    // today's or tomorrow's timeTo, as before.
     const from = this.utility.getNow();
 
     if (!event.availability.timeFrom) {
@@ -186,7 +209,14 @@ export class ListItemsFactory {
 
     const { event } = eventEntity;
 
-    if (event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess) {
+    const live =
+      event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess
+        ? this.utility.getLatestLiveOccurrence(event)
+        : null;
+
+    if (live) {
+      item.availableTo = live.close;
+    } else if (event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess) {
       const isSpread = this.utility.isSpreadToNextDay(event);
 
       const to = isSpread ? this.utility.getTomorrow() : this.utility.getToday();
