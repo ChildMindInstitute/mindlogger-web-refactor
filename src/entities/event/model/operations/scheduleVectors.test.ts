@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { isOpenAt, listOccurrences, mergeWindows, toOccurrenceRule } from './occurrences';
+import { PeriodicityType } from '../../lib';
 import { mapEventFromDto } from '../mappers';
 
 import { ScheduleEventDto } from '~/shared/api';
@@ -151,6 +152,16 @@ describe('mapEventFromDto and the new schedule fields', () => {
     expect(event.availability.weekdays).toEqual([1, 7]);
     expect(event.availability.interval).toBe(2);
     expect(event.availability.lengthDays).toBe(3);
+  });
+
+  it('reads an unknown periodicity as one that opens nothing, not as a once event', () => {
+    const event = mapEventFromDto({
+      ...base,
+      availability: { ...base.availability, periodicityType: 'FORTNIGHTLY' as never },
+    });
+    expect(event.availability.periodicityType).toBe(PeriodicityType.NotDefined);
+    const rule = toOccurrenceRule(event);
+    expect(listOccurrences(rule, new Date(2026, 11, 1), new Date(2027, 0, 31))).toEqual([]);
   });
 
   it('leaves them undefined on an older backend, and the rule derives them', () => {
