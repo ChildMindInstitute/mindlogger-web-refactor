@@ -5,8 +5,8 @@ import { EHRConsent, ActivityDTO } from '~/shared/api';
 
 describe('validateBeforeMoveForward', () => {
   // Mock functions for warnings
-  const showWarning = jest.fn();
-  const hideWarning = jest.fn();
+  const showWarning = vi.fn();
+  const hideWarning = vi.fn();
 
   // Mock activity
   const activity: ActivityDTO = {
@@ -31,7 +31,7 @@ describe('validateBeforeMoveForward', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('RequestHealthRecordData item type', () => {

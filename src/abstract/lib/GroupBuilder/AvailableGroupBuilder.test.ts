@@ -11,11 +11,6 @@ import { AvailabilityLabelType, EventAvailability, PeriodicityType } from '~/ent
 import { HourMinute } from '~/shared/utils';
 import { mockEvent } from '~/test/utils/mock';
 
-jest.mock('@app/shared/lib/constants', () => ({
-  ...jest.requireActual('@app/shared/lib/constants'),
-  STORE_ENCRYPTION_KEY: '12345',
-}));
-
 const getProgress = (startAt: Date, endAt: Date | null) => {
   const result: GroupProgressState = {
     'test-entity-id-1/test-event-id-1': {

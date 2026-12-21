@@ -29,7 +29,7 @@ const softLockState: PreloadedState<RootState> = {
   },
 };
 
-const spyUseAuthorization = jest.spyOn(userModel.hooks, 'useAuthorization');
+const spyUseAuthorization = vi.spyOn(userModel.hooks, 'useAuthorization');
 
 describe('useSessionBanners', () => {
   test('should keep the soft-lock banner, which explains the logout that just happened', () => {
