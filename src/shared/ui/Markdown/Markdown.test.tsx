@@ -1,6 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import { vi } from 'vitest';
 
 import { Markdown } from '.';
+
+vi.mock('./lib/validate-image', () => ({ validateImage: () => Promise.resolve(true) }));
 
 // Wait for useMarkdownExtender to finish, which renders the expected element
 const renderMarkdown = async (markdown: string, selector: string) => {
