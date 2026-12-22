@@ -2,14 +2,16 @@ import { Box, SxProps } from '@mui/material';
 import ReactMarkdown from 'react-markdown';
 import { ReactMarkdownOptions } from 'react-markdown/lib/react-markdown';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
+import { rehypeRemoveIframesWithoutSrc, sanitizeSchema } from './lib/sanitize';
 import { useMarkdownExtender } from './lib/useMarkdownExtender';
 
 import './style.css';
 import { useCustomTranslation } from '~/shared/utils';
 
-export type MarkdownProps = Omit<ReactMarkdownOptions, 'children'> & {
+export type MarkdownProps = Omit<ReactMarkdownOptions, 'children' | 'rehypePlugins'> & {
   markdown: string;
   sx?: SxProps;
 };
@@ -24,7 +26,15 @@ export const Markdown = ({ markdown: markdownProp, sx, ...rest }: MarkdownProps)
 
   return (
     <Box id="markdown-wrapper" data-testid="markdown" sx={sx}>
-      <ReactMarkdown rehypePlugins={[rehypeRaw, remarkGfm]} {...rest}>
+      <ReactMarkdown
+        {...rest}
+        rehypePlugins={[
+          rehypeRaw,
+          [rehypeSanitize, sanitizeSchema],
+          rehypeRemoveIframesWithoutSrc,
+          remarkGfm,
+        ]}
+      >
         {markdown}
       </ReactMarkdown>
     </Box>
