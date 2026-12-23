@@ -14,6 +14,9 @@ export default defineConfig({
 
   reporter: process.env.CI ? 'github' : 'list',
 
+  // One retry in CI covers network blips against the shared env.
+  retries: process.env.CI ? 1 : 0,
+
   projects: [
     {
       name: 'smoke',
@@ -42,6 +45,8 @@ export default defineConfig({
     {
       name: 'af-resume',
       testMatch: 'af-resume/**/*.spec.ts',
+      // Multi-device flows against UAT run close to the 30s default.
+      timeout: 60000,
       use: {
         ...devices['Desktop Chrome'],
         storageState: runtimeConfig.storageState,
