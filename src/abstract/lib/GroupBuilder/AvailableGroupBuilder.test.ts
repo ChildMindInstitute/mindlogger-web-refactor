@@ -1638,10 +1638,16 @@ describe('AvailableGroupEvaluator cross-day tests when access before start time 
       expect(result).toEqual([]);
     });
 
+    // A daily event opens a new occurrence every day, and with early access
+    // Saturday's occurrence has been open since 00:00. This row used to expect
+    // [] only because the fixture pins scheduledAt to Friday, which production
+    // never does for a daily event on a Saturday (the same row on the mobile
+    // app was measured on the old evaluator: scheduledAt Friday -> [],
+    // Saturday -> available).
     it('Test Daily', () => {
       eventEntity.event.availability.periodicityType = PeriodicityType.Daily;
       const result = evaluator.evaluate([eventEntity]);
-      expect(result).toEqual([]);
+      expect(result).toEqual([eventEntity]);
     });
 
     it('Test Weekly', () => {

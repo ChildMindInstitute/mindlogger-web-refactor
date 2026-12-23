@@ -3,15 +3,16 @@ import { addDays, addYears, isEqual, startOfDay, subDays, subSeconds, subYears }
 import { Activity, EventEntity } from './activityGroups.types';
 
 import { GroupProgress, GroupProgressState, getProgressId } from '~/abstract/lib';
-import { AvailabilityLabelType, PeriodicityType, ScheduleEvent } from '~/entities/event';
-import { MINUTES_IN_HOUR, MS_IN_MINUTE } from '~/shared/constants';
+import { AvailabilityLabelType, ScheduleEvent } from '~/entities/event';
 import {
-  DatesFromTo,
-  HourMinute,
-  getMsFromHours,
-  getMsFromMinutes,
-  isSourceLess,
-} from '~/shared/utils';
+  latestLiveOccurrence,
+  listOccurrences,
+  nextOccurrence,
+  Occurrence,
+  toOccurrenceRule,
+} from '~/entities/event/model/operations/occurrences';
+import { MINUTES_IN_HOUR, MS_IN_MINUTE } from '~/shared/constants';
+import { DatesFromTo, HourMinute, getMsFromHours, getMsFromMinutes } from '~/shared/utils';
 
 const ManyYears = 100;
 
@@ -42,51 +43,6 @@ export class GroupUtility {
     }
 
     return new Date(record.startAt);
-  }
-
-  private getAllowedTimeInterval(
-    eventEntity: EventEntity,
-    scheduledWhen: 'today' | 'yesterday',
-    isAccessBeforeStartTime = false,
-  ): DatesFromTo {
-    const { event } = eventEntity;
-
-    if (event.availability.timeFrom === null) {
-      throw new Error('[getAllowedTimeInterval] timeFrom is null');
-    }
-
-    if (event.availability.timeTo === null) {
-      throw new Error('[getAllowedTimeInterval] timeTo is null');
-    }
-
-    const { hours: hoursFrom, minutes: minutesFrom } = event.availability.timeFrom;
-    const { hours: hoursTo, minutes: minutesTo } = event.availability.timeTo;
-
-    if (scheduledWhen === 'today') {
-      const allowedFrom = this.getToday();
-
-      if (!isAccessBeforeStartTime) {
-        allowedFrom.setHours(hoursFrom);
-        allowedFrom.setMinutes(minutesFrom);
-      }
-
-      const allowedTo = this.getEndOfDay();
-
-      return { from: allowedFrom, to: allowedTo };
-    } else {
-      const allowedFrom = this.getYesterday();
-
-      if (!isAccessBeforeStartTime) {
-        allowedFrom.setHours(hoursFrom);
-        allowedFrom.setMinutes(minutesFrom);
-      }
-
-      const allowedTo = this.getToday();
-      allowedTo.setHours(hoursTo);
-      allowedTo.setMinutes(minutesTo);
-
-      return { from: allowedFrom, to: allowedTo };
-    }
   }
 
   public get activities(): Activity[] {
@@ -166,89 +122,68 @@ export class GroupUtility {
     }
   }
 
-  public getVoidInterval(event: ScheduleEvent, considerSpread: boolean): DatesFromTo {
-    const buildFrom = considerSpread && this.isSpreadToNextDay(event);
+  /**
+   * Whether the event's occurrences close on a later day than they open. True
+   * for an overnight window and for any window with lengthDays >= 1.
+   */
+  public isSpreadToNextDay(event: ScheduleEvent): boolean {
+    return (
+      event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess &&
+      (toOccurrenceRule(event).lengthDays ?? 0) >= 1
+    );
+  }
 
-    const { timeFrom, timeTo } = event.availability;
+  private occurrencesLiveAt(event: ScheduleEvent, at: Date): Occurrence[] {
+    return listOccurrences(toOccurrenceRule(event), at, new Date(at.getTime() + 1)).filter(
+      (x) => x.accessFrom <= at && at < x.close,
+    );
+  }
 
-    let from = this.getToday();
-
-    if (timeFrom === null) {
-      throw new Error('[getVoidInterval] timeFrom is null');
-    }
-
-    if (timeTo === null) {
-      throw new Error('[getVoidInterval] timeTo is null');
-    }
-
-    if (buildFrom) {
-      from = this.getToday();
-      from.setHours(timeTo.hours);
-      from.setMinutes(timeTo.minutes);
-    }
-
-    const to = this.getToday();
-    to.setHours(timeFrom.hours);
-    to.setMinutes(timeFrom.minutes);
-
-    return { from, to };
+  /** Occurrences a respondent could use right now, oldest first. */
+  public getLiveOccurrences(event: ScheduleEvent): Occurrence[] {
+    return this.occurrencesLiveAt(event, this.getNow());
   }
 
   /**
-   * Returns true when a ScheduledAccess window crosses midnight.
-   *
-   * Example:
-   * - 09:00 -> 17:00  => false (same-day window)
-   * - 22:00 -> 06:00  => true  (overnight window)
-   *
-   * Why this exists:
-   * Evaluators use this to switch from single-day checks to cross-day logic
-   * (today + yesterday intervals, completion checks, and "void" interval handling).
+   * The live occurrence a respondent is working in: the newest one. A completion
+   * counts against every occurrence live when it was made, so if any live
+   * occurrence is still uncompleted, the newest one is.
    */
-  public isSpreadToNextDay(event: ScheduleEvent): boolean {
-    if (event.availability.timeFrom === null) {
-      throw new Error('[isSpreadToNextDay] timeFrom is null');
-    }
+  public getLatestLiveOccurrence(event: ScheduleEvent): Occurrence | null {
+    return latestLiveOccurrence(toOccurrenceRule(event), this.getNow());
+  }
 
-    if (event.availability.timeTo === null) {
-      throw new Error('[isSpreadToNextDay] timeTo is null');
-    }
+  /**
+   * Whether the latest completion counts against this occurrence: it counts
+   * against every occurrence that was live when it was made.
+   */
+  public isCompletedInOccurrence(eventEntity: EventEntity, occurrence: Occurrence): boolean {
+    const completedAt = this.getCompletedAt(eventEntity);
+    return !!completedAt && occurrence.accessFrom <= completedAt && completedAt < occurrence.close;
+  }
 
+  /** Whether the latest completion was made inside some occurrence. */
+  public isCompletedInsideAnOccurrence(eventEntity: EventEntity): boolean {
+    const completedAt = this.getCompletedAt(eventEntity);
+    return !!completedAt && this.occurrencesLiveAt(eventEntity.event, completedAt).length > 0;
+  }
+
+  /** The oldest live occurrence the latest completion does not count against. */
+  public getAvailableOccurrence(eventEntity: EventEntity): Occurrence | null {
     return (
-      event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess &&
-      isSourceLess({
-        timeSource: event.availability.timeTo,
-        timeTarget: event.availability.timeFrom,
-      })
+      this.getLiveOccurrences(eventEntity.event).find(
+        (x) => !this.isCompletedInOccurrence(eventEntity, x),
+      ) ?? null
     );
   }
 
-  public isCompletedInAllowedTimeInterval(
-    eventEntity: EventEntity,
-    scheduledWhen: 'today' | 'yesterday',
-    isAccessBeforeStartTime = false,
-  ): boolean {
-    const { from: allowedFrom, to: allowedTo } = this.getAllowedTimeInterval(
-      eventEntity,
-      scheduledWhen,
-      isAccessBeforeStartTime,
-    );
-
-    const completedAt = this.getCompletedAt(eventEntity);
-
-    if (!completedAt) {
-      return false;
-    }
-
-    if (scheduledWhen === 'today') {
-      return allowedFrom <= completedAt && completedAt <= allowedTo;
-    } else {
-      return allowedFrom <= completedAt && completedAt < allowedTo;
-    }
+  /** The first occurrence that opens after now. */
+  public getNextOccurrence(event: ScheduleEvent): Occurrence | null {
+    return nextOccurrence(toOccurrenceRule(event), this.getNow());
   }
 
   public isInsideAvailabilityDatesInterval(event: ScheduleEvent, isAccessBeforeTimeFrom: boolean) {
-    const { startDate, endDate, timeFrom, timeTo } = event.availability;
+    const { startDate, endDate, timeFrom } = event.availability;
 
     const now = this.getNow();
 
@@ -264,16 +199,8 @@ export class GroupUtility {
           timeFrom.minutes,
         )
       : (startDate ?? undefined);
-    const to =
-      endDate && timeTo
-        ? new Date(
-            endDate.getFullYear(),
-            endDate.getMonth(),
-            endDate.getDate(),
-            timeTo.hours,
-            timeTo.minutes,
-          )
-        : (endDate ?? undefined);
+    // The period ends at the end of endDate (the clip ruling), whatever timeTo is.
+    const to = endDate ? this.getEndOfDay(endDate) : undefined;
 
     return this.isInInterval(
       {
@@ -285,58 +212,10 @@ export class GroupUtility {
     );
   }
 
-  public isScheduledYesterday(event: ScheduleEvent): boolean {
-    if (event.availability.availabilityType === AvailabilityLabelType.AlwaysAvailable) {
-      return true;
-    }
-
-    const periodicity = event.availability.periodicityType;
-
-    if (periodicity === PeriodicityType.Daily) {
-      return true;
-    }
-
-    if (periodicity === PeriodicityType.Weekdays) {
-      const currentDay = this.getNow().getDay();
-
-      return currentDay >= 2 && currentDay <= 6;
-    }
-
-    if (
-      periodicity === PeriodicityType.Once ||
-      periodicity === PeriodicityType.Weekly ||
-      periodicity === PeriodicityType.Monthly
-    ) {
-      return this.isYesterday(event.scheduledAt);
-    }
-
-    return false;
-  }
-
   public isCompletedToday(eventEntity: EventEntity): boolean {
     const date = this.getCompletedAt(eventEntity);
 
     return !!date && this.isToday(date);
-  }
-
-  public isInAllowedTimeInterval(
-    eventEntity: EventEntity,
-    scheduledWhen: 'today' | 'yesterday',
-    isAccessBeforeStartTime = false,
-  ): boolean {
-    const { from: allowedFrom, to: allowedTo } = this.getAllowedTimeInterval(
-      eventEntity,
-      scheduledWhen,
-      isAccessBeforeStartTime,
-    );
-
-    const now = this.getNow();
-
-    if (scheduledWhen === 'today') {
-      return allowedFrom <= now && now <= allowedTo;
-    } else {
-      return allowedFrom <= now && now < allowedTo;
-    }
   }
 
   public getTimeToComplete(eventEntity: EventEntity): HourMinute | null {

@@ -1338,7 +1338,7 @@ describe('ActivityGroupsBuilder', () => {
       });
     });
 
-    it('Should return group item when event is scheduled of Daily periodicity and now is less than scheduledAt and accessBeforeTimeFrom is false and not completed today and start/end dates in the future in 2/3 months', () => {
+    it('Should not return group item when event is scheduled of Daily periodicity and now is less than scheduledAt and accessBeforeTimeFrom is false and not completed today and start/end dates in the future in 2/3 months', () => {
       const scheduledAt = new Date(2023, 8, 1, 15, 30, 0);
 
       const progress: GroupProgressState = getEmptyProgress();
@@ -1374,10 +1374,15 @@ describe('ActivityGroupsBuilder', () => {
       expectedItem.availableTo.setHours(16);
       expectedItem.availableTo.setMinutes(30);
 
+      // The period is two months ahead, so nothing opens today. This row
+      // used to expect the item only because the fixture pins scheduledAt to
+      // today. Measured on the evaluator and calculator before the
+      // schedule-model change (5db4a35): with the calculator's scheduledAt
+      // (Nov 1) the old code also returned no item.
       const expectedEmptyResult: ActivityListGroup = {
         name: 'additional.scheduled',
         type: 2,
-        activities: [expectedItem],
+        activities: [],
       };
 
       const result = builder.buildScheduled([eventEntity]);
@@ -1385,7 +1390,7 @@ describe('ActivityGroupsBuilder', () => {
       expect(result).toEqual(expectedEmptyResult);
     });
 
-    it('Should return group item when event is scheduled of Daily periodicity and now is less than scheduledAt and accessBeforeTimeFrom is false and not completed today and start/end dates are in the past: 3/2 months ago', () => {
+    it('Should not return group item when event is scheduled of Daily periodicity and now is less than scheduledAt and accessBeforeTimeFrom is false and not completed today and start/end dates are in the past: 3/2 months ago', () => {
       const scheduledAt = new Date(2023, 8, 1, 15, 30, 0);
 
       const progress: GroupProgressState = getEmptyProgress();
@@ -1421,10 +1426,15 @@ describe('ActivityGroupsBuilder', () => {
       expectedItem.availableTo.setHours(16);
       expectedItem.availableTo.setMinutes(30);
 
+      // The period is over (it ended two months ago), so nothing opens today. This row
+      // used to expect the item only because the fixture pins scheduledAt to
+      // today. Measured on the evaluator and calculator before the
+      // schedule-model change (5db4a35): with the calculator's scheduledAt
+      // (Jul 1) the old code also returned no item.
       const expectedEmptyResult: ActivityListGroup = {
         name: 'additional.scheduled',
         type: 2,
-        activities: [expectedItem],
+        activities: [],
       };
 
       const result = builder.buildScheduled([eventEntity]);

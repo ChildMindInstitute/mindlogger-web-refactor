@@ -3,7 +3,6 @@ import { GroupUtility, GroupsBuildContext } from './GroupUtility';
 
 import { IEvaluator } from '~/abstract/lib';
 import { AvailabilityLabelType } from '~/entities/event';
-import { getHourMinute, isTimeInInterval } from '~/shared/utils';
 
 export class AvailableGroupEvaluator implements IEvaluator<EventEntity> {
   private utility: GroupUtility;
@@ -24,142 +23,31 @@ export class AvailableGroupEvaluator implements IEvaluator<EventEntity> {
     return (isOneTimeCompletion && isNeverCompleted) || !isOneTimeCompletion;
   }
 
-  private isValidWhenNoSpreadAndNoAccessBeforeStartTime(eventEntity: EventEntity): boolean {
-    const { event } = eventEntity;
-
-    const isScheduledToday = this.utility.isToday(event.scheduledAt);
-
-    const now = this.utility.getNow();
-
-    if (event.availability.timeFrom === null) {
-      throw new Error('[isValidWhenNoSpreadAndNoAccessBeforeStartTime] timeFrom is null');
-    }
-
-    if (event.availability.timeTo === null) {
-      throw new Error('[isValidWhenNoSpreadAndNoAccessBeforeStartTime] timeTo is null');
-    }
-
-    if (event.scheduledAt === null) {
-      throw new Error('[isValidWhenNoSpreadAndNoAccessBeforeStartTime] scheduledAt is null');
-    }
-
-    const isCurrentTimeInTimeWindow = isTimeInInterval({
-      timeToCheck: getHourMinute(now),
-      intervalFrom: event.availability.timeFrom,
-      intervalTo: event.availability.timeTo,
-      including: 'from',
-    });
-
-    const progressRecord = this.utility.getProgressRecord(eventEntity);
-
-    const endAt = progressRecord?.endAt;
-
-    const isCompletedToday = !!endAt && this.utility.isToday(new Date(endAt));
-
-    return (
-      isScheduledToday && now > event.scheduledAt && isCurrentTimeInTimeWindow && !isCompletedToday
-    );
-  }
-
-  private isValidWhenIsAccessBeforeStartTime(eventEntity: EventEntity): boolean {
-    const { event } = eventEntity;
-
-    const isScheduledToday = this.utility.isToday(event.scheduledAt);
-
-    const isScheduledYesterday = this.utility.isScheduledYesterday(event);
-
-    if (isScheduledToday) {
-      const valid = !this.utility.isCompletedToday(eventEntity);
-
-      if (valid) {
-        return true;
-      }
-    }
-
-    if (isScheduledYesterday) {
-      return (
-        this.utility.isInAllowedTimeInterval(eventEntity, 'yesterday', true) &&
-        !this.utility.isCompletedInAllowedTimeInterval(eventEntity, 'yesterday', true)
-      );
-    }
-
-    return false;
-  }
-
-  private isValidWhenIsSpreadAndNoAccessBeforeStartTime(eventEntity: EventEntity): boolean {
-    const { event } = eventEntity;
-
-    const isScheduledToday = this.utility.isToday(event.scheduledAt);
-
-    const isScheduledYesterday = this.utility.isScheduledYesterday(event);
-
-    if (isScheduledToday) {
-      const isValid =
-        this.utility.isInAllowedTimeInterval(eventEntity, 'today') &&
-        !this.utility.isCompletedInAllowedTimeInterval(eventEntity, 'today');
-
-      if (isValid) {
-        return true;
-      }
-    }
-
-    if (isScheduledYesterday) {
-      return (
-        this.utility.isInAllowedTimeInterval(eventEntity, 'yesterday') &&
-        !this.utility.isCompletedInAllowedTimeInterval(eventEntity, 'yesterday')
-      );
-    }
-
-    return false;
-  }
-
   public evaluate(eventsEntities: Array<EventEntity>): Array<EventEntity> {
     const notInProgress = eventsEntities.filter((x) => !this.utility.isInProgress(x));
 
     const result: Array<EventEntity> = [];
 
+    // An event is available when one of its occurrences is live now and that
+    // occurrence has not been completed. Occurrences carry their own dates,
+    // times, length and the end-date clip.
     for (const eventEntity of notInProgress) {
-      const { event } = eventEntity;
+      const { availabilityType } = eventEntity.event.availability;
 
-      const isAccessBeforeTimeFrom = event.availability.allowAccessBeforeFromTime;
-
-      if (!this.utility.isInsideAvailabilityDatesInterval(event, isAccessBeforeTimeFrom)) {
+      if (availabilityType === AvailabilityLabelType.AlwaysAvailable) {
+        if (
+          this.utility.getLiveOccurrences(eventEntity.event).length > 0 &&
+          this.isValidForAlwaysAvailable(eventEntity)
+        ) {
+          result.push(eventEntity);
+        }
         continue;
       }
 
-      const isAlwaysAvailable =
-        event.availability.availabilityType === AvailabilityLabelType.AlwaysAvailable;
-
-      const isScheduled =
-        event.availability.availabilityType === AvailabilityLabelType.ScheduledAccess;
-
-      if (isAlwaysAvailable && this.isValidForAlwaysAvailable(eventEntity)) {
-        result.push(eventEntity);
-      }
-
-      if (!isScheduled) {
-        continue;
-      }
-
-      const isSpreadToNextDay = this.utility.isSpreadToNextDay(event);
-
       if (
-        !isSpreadToNextDay &&
-        !isAccessBeforeTimeFrom &&
-        this.isValidWhenNoSpreadAndNoAccessBeforeStartTime(eventEntity)
+        availabilityType === AvailabilityLabelType.ScheduledAccess &&
+        this.utility.getAvailableOccurrence(eventEntity)
       ) {
-        result.push(eventEntity);
-      }
-
-      if (
-        isSpreadToNextDay &&
-        !isAccessBeforeTimeFrom &&
-        this.isValidWhenIsSpreadAndNoAccessBeforeStartTime(eventEntity)
-      ) {
-        result.push(eventEntity);
-      }
-
-      if (isAccessBeforeTimeFrom && this.isValidWhenIsAccessBeforeStartTime(eventEntity)) {
         result.push(eventEntity);
       }
     }

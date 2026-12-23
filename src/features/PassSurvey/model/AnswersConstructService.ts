@@ -6,6 +6,12 @@ import { ItemAnswer, mapAlerts, mapToAnswers } from '../helpers';
 import { ActivityPipelineType, FlowProgress, GroupProgress } from '~/abstract/lib';
 import { appletModel } from '~/entities/applet';
 import { ProlificUrlParamsPayload } from '~/entities/applet/model';
+import { AvailabilityLabelType, EventModel } from '~/entities/event';
+import {
+  latestLiveOccurrence,
+  previousOccurrence,
+  toOccurrenceRule,
+} from '~/entities/event/model/operations/occurrences';
 import { userModel } from '~/entities/user';
 import {
   ActivityFlowDTO,
@@ -281,17 +287,24 @@ export default class AnswersConstructService implements ICompletionConstructServ
     return activitiesInFlow === pipelineActivityOrder + 1;
   }
 
+  /**
+   * The open of the occurrence this answer was given in (unix seconds), so the
+   * backend can count it against that occurrence: the newest live one, or the
+   * most recent one for a submit that lands after it closed. It used to be the
+   * period's startDate at timeFrom, and null whenever the hour or the minute
+   * was 0.
+   */
   private getEventScheduledTime(): number | null {
-    const startFromDate = this.event.availability.startDate;
-    const startFromHour = this.event.availability.timeFrom?.hours;
-    const startFromMinute = this.event.availability.timeFrom?.minutes;
-    if (!startFromDate || !startFromHour || !startFromMinute) {
+    const rule = toOccurrenceRule(EventModel.mapEventFromDto(this.event));
+
+    if (rule.availabilityType !== AvailabilityLabelType.ScheduledAccess) {
       return null;
     }
 
-    const startFrom = new Date(startFromDate).setHours(startFromHour, startFromMinute, 0, 0);
+    const now = new Date();
+    const occurrence = latestLiveOccurrence(rule, now) ?? previousOccurrence(rule, now);
 
-    return startFromHour && startFromMinute ? getUnixTime(startFrom) : null;
+    return occurrence ? getUnixTime(occurrence.open) : null;
   }
 
   private determineEhrConsent(): boolean {

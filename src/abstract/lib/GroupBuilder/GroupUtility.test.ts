@@ -41,6 +41,23 @@ describe('isInsideValidDatesInterval', () => {
     expect(result).toBe(true);
   });
 
+  it('should return true after the time to on the end date: the period runs to the end of the end date', () => {
+    // The clip ruling: the date range ends at the end of endDate, whatever
+    // timeTo is. It used to end at endDate's timeTo (17:00 here).
+    const event = {
+      availability: {
+        startDate: new Date(2021, 0, 1),
+        endDate: new Date(2021, 0, 2),
+        timeFrom: { hours: 9, minutes: 0 },
+        timeTo: { hours: 17, minutes: 0 },
+      },
+    } as ScheduleEvent;
+
+    vi.spyOn(groupUtility, 'getNow').mockReturnValue(new Date(2021, 0, 2, 20, 0));
+    const result = groupUtility.isInsideAvailabilityDatesInterval(event, false);
+    expect(result).toBe(true);
+  });
+
   it('should return false when the event is before the start date-time and the event can not be accessed before the time from', () => {
     const event = createEvent();
 
