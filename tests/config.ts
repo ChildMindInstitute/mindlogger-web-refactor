@@ -28,6 +28,10 @@ export const runtimeConfig = {
   genericEmail: process.env.PLAYWRIGHT_GENERIC_PASSWORD || "someuser@email.com",
   genericUserPassword: process.env.PLAYWRIGHT_GENERIC_PASSWORD || 'DefaultPassword123!',
 
+  // Second user for tests that need two people.
+  respondentUserEmail: process.env.PLAYWRIGHT_RESPONDENT_USER_EMAIL || '',
+  respondentUserPassword: process.env.PLAYWRIGHT_RESPONDENT_USER_PASSWORD || '',
+
   userTokenFile: generateStorageFilename('storage','.auth', 'usertoken.json'),
   adminTokenFile: generateStorageFilename('storage','.auth', 'admintoken.json')
 }
