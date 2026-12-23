@@ -4,10 +4,6 @@ import { runtimeConfig } from '../config';
 import { mockFeatureFlags, MockedFlagValues } from '../utils/feature-flags';
 import { performUiLogin } from '../utils/ui';
 
-// Fixed accounts, one per parallel slot, so logging in on one worker doesn't log out another.
-
-const AF_RESUME_PASSWORD = 'AfResumeSuite123!';
-
 export type AfUser = {
   id: string;
   email: string;
@@ -20,31 +16,11 @@ type AfSessionWorkerFixtures = {
   afStorageState: string;
 };
 
-// Email of the fixed account for a role ('w' or 'resp-w') and parallel slot.
-export const afAccountEmail = (role: string, slot: number): string => {
-  if (slot >= runtimeConfig.afResumePoolSize) {
-    throw new Error(
-      `Parallel slot ${slot} has no af-resume account; run with --workers=${runtimeConfig.afResumePoolSize} or fewer`,
-    );
-  }
-  return `${runtimeConfig.afResumeUserPrefix}-${role}${slot}@example.com`;
-};
-
-// Logs in a fixed test account, creating it on first use.
-export const getOrCreateUser = async (email: string, lastName: string): Promise<AfUser> => {
+// Logs in a test account from the env config.
+export const loginUser = async (email: string, password: string): Promise<AfUser> => {
   const api = await request.newContext({ baseURL: runtimeConfig.apiBaseURL });
-  const password = AF_RESUME_PASSWORD;
 
-  let login = await api.post('/auth/login', { data: { email, password } });
-  if (!login.ok()) {
-    const created = await api.post('/users', {
-      data: { email, firstName: 'AF', lastName, password },
-    });
-    if (!created.ok()) {
-      throw new Error(`Failed to create test user: ${created.status()} ${await created.text()}`);
-    }
-    login = await api.post('/auth/login', { data: { email, password } });
-  }
+  const login = await api.post('/auth/login', { data: { email, password } });
   if (!login.ok()) {
     throw new Error(`Failed to log in test user: ${login.status()} ${await login.text()}`);
   }
@@ -56,9 +32,9 @@ export const getOrCreateUser = async (email: string, lastName: string): Promise<
 
 export const test = base.extend<object, AfSessionWorkerFixtures>({
   afUser: [
-    async ({}, use, workerInfo) => {
-      const slot = workerInfo.parallelIndex;
-      await use(await getOrCreateUser(afAccountEmail('w', slot), `Worker${slot}`));
+    // All workers share the admin account; each login is its own session.
+    async ({}, use) => {
+      await use(await loginUser(runtimeConfig.adminUserEmail, runtimeConfig.adminUserPassword));
     },
     { scope: 'worker' },
   ],

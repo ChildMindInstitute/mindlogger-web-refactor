@@ -7,8 +7,10 @@ import { getEntityProgress, getGroupProgress, clearAllLocalProgress } from '../.
 test.describe('AF Resume harness', () => {
   test('authenticated session survives navigation to the protected area', async ({ page }) => {
     await page.goto('/protected/applets');
-    // The header shows the logged-in user's name only when /users/me succeeds.
-    await expect(page.getByRole('button', { name: /AF Worker/ })).toBeVisible({ timeout: 10000 });
+    // The header shows the account menu only when /users/me succeeds.
+    await expect(
+      page.getByTestId('header-user-account-dropdown').getByRole('button'),
+    ).toBeVisible({ timeout: 10000 });
     await expect(page).toHaveURL(/.*\/protected\/applets/);
   });
 

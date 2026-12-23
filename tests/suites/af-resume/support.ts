@@ -1,13 +1,12 @@
 import crypto from 'node:crypto';
 
-import { Page, expect, test } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 
 import { AfApi, AfApplet } from '../../fixtures/af-applet.fixture';
 import {
   AfUser,
-  afAccountEmail,
   afApiContext,
-  getOrCreateUser,
+  loginUser,
 } from '../../fixtures/af-session.fixture';
 import { ActivityCardPage } from '../../pages/activity-card.page';
 import { SurveyPage } from '../../pages/survey.page';
@@ -62,13 +61,15 @@ export type AssignedRespondent = {
   answers: AnswerAPI;
 };
 
-// Invites the slot's respondent account and has it accept (no assignment).
+// Invites the respondent account and has it accept (no assignment).
 export const addRespondent = async (
   ownerApi: AfApi,
   afApplet: AfApplet,
 ): Promise<AssignedRespondent> => {
-  const slot = test.info().parallelIndex;
-  const user = await getOrCreateUser(afAccountEmail('resp-w', slot), `Respondent${slot}`);
+  const user = await loginUser(
+    runtimeConfig.respondentUserEmail,
+    runtimeConfig.respondentUserPassword,
+  );
   const key = await ownerApi.invitations.inviteRespondent(afApplet.appletId, {
     email: user.email,
     firstName: 'AF',
@@ -237,7 +238,7 @@ export const restartFlowInUi = async (
 // call it in a browser from openWebDevice, never on the worker's shared `page`.
 export const logoutInUi = async (page: Page) => {
   await page.goto('/protected/applets');
-  await page.getByRole('button', { name: /^AF / }).click();
+  await page.getByTestId('header-user-account-dropdown').getByRole('button').click();
   await page.getByText(/log ?out/i).click();
   await expect(page).toHaveURL(/login/, { timeout: 10000 });
 };

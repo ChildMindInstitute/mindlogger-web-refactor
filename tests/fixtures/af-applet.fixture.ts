@@ -12,6 +12,8 @@ import {
 import { buildAppletEncryption, getPrivateKey } from '../utils/encryption';
 import { afApiContext, test as sessionTest } from './af-session.fixture';
 
+const STALE_APPLET_MS = 60 * 60 * 1000;
+
 export type AfApplet = {
   appletId: string;
   displayName: string;
@@ -60,10 +62,11 @@ export const test = sessionTest.extend<AfTestFixtures, AfWorkerApiFixtures>({
 
       const applets = new AppletAPI(context);
 
-      // Remove applets a crashed run left behind in this fixed account.
+      // Remove applets a crashed run left behind; skip recent ones other workers may be using.
       const existing = (await applets.getWorkspaceApplets(afUser.id)).result;
       for (const applet of existing) {
-        if (applet.displayName?.startsWith('AF Resume w')) {
+        const createdAt = Number(applet.displayName?.match(/^AF Resume w\d+ (\d+)$/)?.[1]);
+        if (createdAt && Date.now() - createdAt > STALE_APPLET_MS) {
           await applets.deleteApplet(applet.id);
         }
       }
