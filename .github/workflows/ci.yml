@@ -21,12 +21,6 @@ jobs:
       - name: Remove .yarnrc file to avoid conflicts
         run: rm -rf .yarnrc
 
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Prepare and activate Yarn version 1.22.22
-        run: corepack prepare yarn@1.22.22 --activate
-
       - name: Verify Yarn version
         run: yarn --version
 
@@ -54,12 +48,6 @@ jobs:
 
       - name: Remove .yarnrc file to avoid conflicts
         run: rm -rf .yarnrc
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Prepare and activate Yarn version 1.22.22
-        run: corepack prepare yarn@1.22.22 --activate
 
       - name: Verify Yarn version
         run: yarn --version
@@ -91,12 +79,6 @@ jobs:
 
       - name: Remove .yarnrc file to avoid conflicts
         run: rm -rf .yarnrc
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Prepare and activate Yarn version 1.22.22
-        run: corepack prepare yarn@1.22.22 --activate
 
       - name: Verify Yarn version
         run: yarn --version
@@ -142,12 +124,6 @@ jobs:
 
       - name: Remove .yarnrc file to avoid conflicts
         run: rm -rf .yarnrc
-
-      - name: Enable Corepack
-        run: corepack enable
-
-      - name: Prepare and activate Yarn version 1.22.22
-        run: corepack prepare yarn@1.22.22 --activate
 
       - name: Verify Yarn version
         run: yarn --version
