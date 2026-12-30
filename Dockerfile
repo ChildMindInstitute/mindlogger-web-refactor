@@ -1,5 +1,7 @@
 
-FROM node:24
+FROM node:26
+
+RUN npm install -g yarn@1.22.22
 
 WORKDIR /home/node
 
