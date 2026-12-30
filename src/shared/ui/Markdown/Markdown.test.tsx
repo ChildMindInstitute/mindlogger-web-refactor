@@ -39,16 +39,44 @@ describe('Markdown', () => {
     expect(iframes[0].parentElement).toHaveClass('embed-container');
   });
 
+  test('disables checkboxes and removes other inputs', async () => {
+    const container = await renderMarkdown(
+      '- [x] done\n\n<input type="checkbox"> <input type="text"> <input>',
+      'li',
+    );
+
+    const inputs = container.querySelectorAll('input');
+
+    expect(inputs).toHaveLength(2);
+    inputs.forEach((input) => {
+      expect(input).toHaveAttribute('type', 'checkbox');
+      expect(input).toBeDisabled();
+    });
+    expect(inputs[0]).toBeChecked();
+  });
+
   test('keeps text alignment', async () => {
     const container = await renderMarkdown('::: hljs-center\ncentered\n:::', 'p[style]');
 
     expect(container.querySelector('p')).toHaveStyle({ textAlign: 'center' });
   });
 
+  test('keeps any class, style and target', async () => {
+    const container = await renderMarkdown(
+      '<a class="c" style="color: red" target="_blank" href="http://example.com/">x</a>',
+      'a',
+    );
+
+    expect(container.querySelector('a')).toHaveClass('c');
+    expect(container.querySelector('a')).toHaveStyle({ color: 'rgb(255, 0, 0)' });
+    expect(container.querySelector('a')).toHaveAttribute('target', '_blank');
+    expect(container.querySelector('a')).toHaveAttribute('href', 'http://example.com/');
+  });
+
   test('removes links with disallowed protocols', async () => {
     const container = await renderMarkdown(
       '<a href="https://example.com" target="_blank">ok</a> ' +
-        '<a href="javascript:alert(1)">bad</a> <a href="data:text/html,x">data</a>',
+        '<a href="javascript:alert(1)">bad</a> <a href="data:text/html,x">data</a> [md](javascript:alert(2))',
       'a',
     );
 

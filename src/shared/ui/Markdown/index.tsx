@@ -5,13 +5,16 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 
-import { rehypeRemoveIframesWithoutSrc, sanitizeSchema } from './lib/sanitize';
+import { rehypeRemoveDisallowedElements, sanitizeSchema } from './lib/sanitize';
 import { useMarkdownExtender } from './lib/useMarkdownExtender';
 
 import './style.css';
 import { useCustomTranslation } from '~/shared/utils';
 
-export type MarkdownProps = Omit<ReactMarkdownOptions, 'children' | 'rehypePlugins'> & {
+export type MarkdownProps = Omit<
+  ReactMarkdownOptions,
+  'children' | 'rehypePlugins' | 'transformLinkUri'
+> & {
   markdown: string;
   sx?: SxProps;
 };
@@ -31,9 +34,10 @@ export const Markdown = ({ markdown: markdownProp, sx, ...rest }: MarkdownProps)
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, sanitizeSchema],
-          rehypeRemoveIframesWithoutSrc,
+          rehypeRemoveDisallowedElements,
           remarkGfm,
         ]}
+        transformLinkUri={false}
       >
         {markdown}
       </ReactMarkdown>

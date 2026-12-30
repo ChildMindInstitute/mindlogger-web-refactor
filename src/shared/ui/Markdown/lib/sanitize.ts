@@ -1,30 +1,79 @@
 import { defaultSchema, Options } from 'rehype-sanitize';
 
-// Matches the iframe src that YoutubeBuilder and VimeoBuilder generate
-const EMBED_SRC = /^https:\/\/(www\.youtube\.com\/embed|player\.vimeo\.com\/video)\/[\w-]+$/;
+// Matches source src that isn't a data: URI
+const SOURCE_SRC = /^(?!\s*data:)/i;
 
-// Matches the style that MarkdownBuilder.extendTextAlign generates
-const TEXT_ALIGN_STYLE = /^text-align: (left|center|right);$/;
+// Matches iframe src that VimeoBuilder and YoutubeBuilder generate
+const IFRAME_SRC = /^https:\/\/(www\.youtube\.com\/embed|player\.vimeo\.com\/video)\/[\w-]+$/;
 
-// GitHub's schema plus what our Markdown extensions generate
+// Remove per-tag classes which would override className on *
+const attributes = Object.fromEntries(
+  Object.entries(defaultSchema.attributes ?? {}).map(([tagName, definitions]) => [
+    tagName,
+    definitions.filter(
+      (definition) => !(Array.isArray(definition) && definition[0] === 'className'),
+    ),
+  ]),
+);
+
 export const sanitizeSchema: Options = {
+  // Allow default tags and attributes including disabled checkboxes for task lists
   ...defaultSchema,
-  tagNames: [...(defaultSchema.tagNames ?? []), 'audio', 'iframe', 'mark', 'u', 'video'],
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []),
+    // Allow formatting tags not already in defaultSchema
+    'abbr',
+    'acronym',
+    'area',
+    'article',
+    'aside',
+    'bdi',
+    'bdo',
+    'caption',
+    'center',
+    'cite',
+    'col',
+    'colgroup',
+    'data',
+    'dfn',
+    'figcaption',
+    'figure',
+    'footer',
+    'header',
+    'hgroup',
+    'map',
+    'mark',
+    'nav',
+    'small',
+    'time',
+    'u',
+    'wbr',
+    // Allow audio and video for media links converted by MarkdownBuilder
+    'audio',
+    'video',
+    // Allow iframe for Vimeo and YouTube links converted by MarkdownBuilder
+    'iframe',
+  ],
   attributes: {
-    ...defaultSchema.attributes,
-    a: [...(defaultSchema.attributes?.a ?? []), ['target', '_blank']],
+    // Allow formatting attributes but not event handlers
+    ...attributes,
+    // Allow class and style attributes on all tags
+    '*': [...(attributes['*'] ?? []), 'className', 'style'],
+    // Allow target attribute on links
+    a: [...(attributes.a ?? []), 'target'],
+    area: ['href', 'target'],
+    // Allow attributes for media links converted by MarkdownBuilder
     audio: ['controls'],
-    div: [
-      ...(defaultSchema.attributes?.div ?? []),
-      ['className', 'embed-container', /^hljs-(left|center|right)$/],
-    ],
-    iframe: [['src', EMBED_SRC], 'title', 'name', 'frameBorder', 'allow', 'allowFullScreen'],
-    p: [...(defaultSchema.attributes?.p ?? []), ['style', TEXT_ALIGN_STYLE]],
-    source: [...(defaultSchema.attributes?.source ?? []), 'src', 'type'],
     video: ['controls'],
+    source: [...(attributes.source ?? []), ['src', SOURCE_SRC], 'type'],
+    // Allow attributes for Vimeo and YouTube links converted by MarkdownBuilder
+    iframe: [['src', IFRAME_SRC], 'title', 'name', 'frameBorder', 'allow', 'allowFullScreen'],
   },
+  // Allow disabled checkboxes for task lists
+  required: { input: { disabled: true } },
   strip: [...(defaultSchema.strip ?? []), 'style'],
   protocols: {
+    // Allow data: URIs for image sources only
     ...defaultSchema.protocols,
     href: ['http', 'https', 'mailto', 'tel'],
     src: ['data', 'http', 'https'],
@@ -38,16 +87,18 @@ type HastNode = {
   children?: HastNode[];
 };
 
-const removeIframesWithoutSrc = (node: HastNode) => {
+const removeDisallowedElements = (node: HastNode) => {
   if (!node.children) return;
 
-  node.children = node.children.filter(
-    (child) => !(child.type === 'element' && child.tagName === 'iframe' && !child.properties?.src),
-  );
-  node.children.forEach(removeIframesWithoutSrc);
+  node.children = node.children.filter((child) => {
+    if (child.type !== 'element') return true;
+    // Remove iframe not converted from Vimeo or YouTube link
+    if (child.tagName === 'iframe' && !child.properties?.src) return false;
+    // Remove input that isn't a task list checkbox
+    if (child.tagName === 'input' && child.properties?.type !== 'checkbox') return false;
+    return true;
+  });
+  node.children.forEach(removeDisallowedElements);
 };
 
-// Sanitizing drops an iframe's src when it isn't a YouTube or Vimeo embed, so
-// remove the empty iframe as well. Only removes nodes, so it is safe to run
-// after sanitizing.
-export const rehypeRemoveIframesWithoutSrc = () => removeIframesWithoutSrc;
+export const rehypeRemoveDisallowedElements = () => removeDisallowedElements;
