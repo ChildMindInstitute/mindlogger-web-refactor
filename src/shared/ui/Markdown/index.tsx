@@ -13,7 +13,7 @@ import { useCustomTranslation } from '~/shared/utils';
 
 export type MarkdownProps = Omit<
   ReactMarkdownOptions,
-  'children' | 'rehypePlugins' | 'transformLinkUri'
+  'children' | 'remarkPlugins' | 'rehypePlugins' | 'transformLinkUri'
 > & {
   markdown: string;
   sx?: SxProps;
@@ -31,11 +31,11 @@ export const Markdown = ({ markdown: markdownProp, sx, ...rest }: MarkdownProps)
     <Box id="markdown-wrapper" data-testid="markdown" sx={sx}>
       <ReactMarkdown
         {...rest}
+        remarkPlugins={[remarkGfm]}
         rehypePlugins={[
           rehypeRaw,
           [rehypeSanitize, sanitizeSchema],
           rehypeRemoveDisallowedElements,
-          remarkGfm,
         ]}
         transformLinkUri={false}
       >
