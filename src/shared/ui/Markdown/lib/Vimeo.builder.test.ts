@@ -19,7 +19,7 @@ const wrongUrls = [
 ];
 
 const getExpectedIframe = (videoId: string, name: string) => {
-  return `<div className="embed-container"><iframe src="https://player.vimeo.com/video/${videoId}" name="${name}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+  return `<div class="embed-container"><iframe src="https://player.vimeo.com/video/${videoId}" name="${name}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
 };
 
 const getMockVideoId = () => '187038213';

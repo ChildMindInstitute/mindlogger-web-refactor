@@ -1,3 +1,5 @@
+import { escapeHtml } from './escapeHtml';
+
 export class YoutubeBuilder {
   private readonly YOUTUBE_URL_REGEX = new RegExp(
     /^((?:https?:)?\/\/)?((?:www|m)\.)?((?:youtube(-nocookie)?\.com|youtu.be))(\/(?:[\w-]+\?v=|embed\/|v\/)?)([\w-]+)(\S+)?$/gim,
@@ -18,8 +20,8 @@ export class YoutubeBuilder {
   }
 
   private getIframe(embedUrl: string, name: string): string {
-    // className="embed-container" is a hack to make the iframe responsive
-    return `<div className="embed-container"><iframe src="${embedUrl}" title="${name}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
+    // class="embed-container" is a hack to make the iframe responsive
+    return `<div class="embed-container"><iframe src="${embedUrl}" title="${escapeHtml(name)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>`;
   }
 
   public process(url: string, name: string): string | null {

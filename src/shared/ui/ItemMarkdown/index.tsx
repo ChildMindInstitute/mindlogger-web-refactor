@@ -2,6 +2,7 @@ import { useContext, useMemo } from 'react';
 
 import { Markdown, MarkdownProps } from '../Markdown';
 import { TargetSubjectLine } from './TargetSubjectLine';
+import { sanitizeSchema } from '../Markdown/lib/sanitize';
 
 import { SurveyContext } from '~/features/PassSurvey';
 import { variables } from '~/shared/constants/theme/variables';
@@ -33,7 +34,7 @@ export const ItemMarkdown = ({ markdown, isOptional, ...rest }: ItemMarkdownProp
           context.targetSubject
             ? {
                 div: (props) =>
-                  props.id === 'target-subject' ? (
+                  props.id === `${sanitizeSchema.clobberPrefix}target-subject` ? (
                     <TargetSubjectLine subject={context.targetSubject} />
                   ) : (
                     <div {...props} />

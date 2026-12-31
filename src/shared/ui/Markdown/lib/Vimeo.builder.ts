@@ -1,3 +1,5 @@
+import { escapeHtml } from './escapeHtml';
+
 export class VimeoBuilder {
   private readonly VIMEO_URL_REGEX = new RegExp(
     /(http|https)?:\/\/(www\.)?vimeo.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|)(\d+)(?:|\/\?)/gim,
@@ -18,8 +20,8 @@ export class VimeoBuilder {
   }
 
   private getIframe(embedUrl: string, name: string): string {
-    // className="embed-container" is a hack to make the iframe responsive
-    return `<div className="embed-container"><iframe src="${embedUrl}" name="${name}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+    // class="embed-container" is a hack to make the iframe responsive
+    return `<div class="embed-container"><iframe src="${embedUrl}" name="${escapeHtml(name)}" frameborder="0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
   }
 
   public process(url: string, name: string): string | null {

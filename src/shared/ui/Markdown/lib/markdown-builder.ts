@@ -1,3 +1,4 @@
+import { escapeHtml } from './escapeHtml';
 import { extractDataFromMediaLink } from './extractDataFromMediaLink';
 import { validateImage } from './validate-image';
 import { validateAudio } from './validateAudio';
@@ -73,7 +74,7 @@ class MarkdownBuilder {
       if (isAudio) {
         markdown = markdown.replace(
           item,
-          `<audio controls><source src="${url}" type="audio/mp3">${name}</audio>`,
+          `<audio controls><source src="${escapeHtml(url)}" type="audio/mp3">${escapeHtml(name)}</audio>`,
         );
         continue;
       }
@@ -81,11 +82,14 @@ class MarkdownBuilder {
       const isImage = await validateImage(url);
 
       if (isImage) {
-        markdown = markdown.replace(item, `<img src="${url}" alt="${name}">`);
+        markdown = markdown.replace(
+          item,
+          `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}">`,
+        );
       } else {
         markdown = markdown.replace(
           item,
-          `<video controls><source src="${url}" type="video/mp4">${name}</video>`,
+          `<video controls><source src="${escapeHtml(url)}" type="video/mp4">${escapeHtml(name)}</video>`,
         );
       }
     }
